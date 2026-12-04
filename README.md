@@ -23,4 +23,6 @@ The notebook downloads the [DeepFake vs Real 60K dataset](https://www.kaggle.com
 
 The notebook documents the random seed, dataset split, model settings, and epoch batch cap in its configuration cell. Set `max_batches_per_epoch` to `None` to use all batches. Model comparison is reported on the validation split. The notebook notes the project's dataset-integrity concern and does not present validation metrics as an independent test benchmark.
 
+See [MODEL_COMPARISON.md](./MODEL_COMPARISON.md) for the recorded historical validation metrics, their limitations, and dataset provenance. Those metrics come from saved output in the original notebook; they have not been freshly reproduced with the canonical notebook in this PR.
+
 Model checkpoints and metadata are written under `artifacts/checkpoints/`, which is ignored by Git.
