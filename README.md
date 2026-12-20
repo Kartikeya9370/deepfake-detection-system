@@ -25,4 +25,6 @@ The notebook documents the random seed, dataset split, model settings, and epoch
 
 See [MODEL_COMPARISON.md](./MODEL_COMPARISON.md) for the recorded historical validation metrics, their limitations, and dataset provenance. Those metrics come from saved output in the original notebook; they have not been freshly reproduced with the canonical notebook in this PR.
 
+Read the [model card](./MODEL_CARD.md) for intended use, dataset and evaluation limits, privacy and bias risks, and the explicit non-deployment boundary.
+
 Model checkpoints and metadata are written under `artifacts/checkpoints/`, which is ignored by Git.
