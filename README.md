@@ -28,3 +28,13 @@ See [MODEL_COMPARISON.md](./MODEL_COMPARISON.md) for the recorded historical val
 Read the [model card](./MODEL_CARD.md) for intended use, dataset and evaluation limits, privacy and bias risks, and the explicit non-deployment boundary.
 
 Model checkpoints and metadata are written under `artifacts/checkpoints/`, which is ignored by Git.
+
+## Single-image inference
+
+After running the notebook's checkpoint and metadata export cell, classify one image with:
+
+```bash
+python inference.py path/to/image.jpg --model ResNet18
+```
+
+Choose `SmallCNN`, `ResNet18`, `VGG16`, or `ViT`. The command prints a JSON object with the predicted class label, model confidence, model name, and compute device. Outputs are experimental and are not suitable for real-world authenticity decisions; see [MODEL_CARD.md](./MODEL_CARD.md).
