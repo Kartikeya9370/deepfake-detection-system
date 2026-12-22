@@ -1,0 +1,18 @@
+# Tool configuration only; the project is not packaged.
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+# The notebook is excluded until its cells are tidied (unused imports, one-line loops).
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["inference"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
