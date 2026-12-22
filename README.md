@@ -27,7 +27,7 @@ See [MODEL_COMPARISON.md](./MODEL_COMPARISON.md) for the recorded historical val
 
 Read the [model card](./MODEL_CARD.md) for intended use, dataset and evaluation limits, privacy and bias risks, and the explicit non-deployment boundary.
 
-Model checkpoints and metadata are written under `artifacts/checkpoints/`, which is ignored by Git.
+Model checkpoints and inference metadata are written under `artifacts/checkpoints/`. After the validation cell runs, the notebook also writes `artifacts/validation_metrics.csv` and `artifacts/experiment_metadata.json`; the metadata records the UTC run time, dataset and classes, fixed seed, split fractions and sample counts, full training configuration, validation metrics, and artifact paths. The `artifacts/` directory is ignored by Git.
 
 ## Single-image inference
 
