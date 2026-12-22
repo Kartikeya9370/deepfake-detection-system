@@ -11,6 +11,10 @@ from PIL import Image
 from torch import nn
 from torchvision import models, transforms
 
+MODEL_NAMES = ("SmallCNN", "ResNet18", "VGG16", "ViT")
+IMAGENET_MEAN = [0.485, 0.456, 0.406]
+IMAGENET_STD = [0.229, 0.224, 0.225]
+
 
 class SmallCNN(nn.Module):
     def __init__(self, num_classes: int = 2):
@@ -50,33 +54,64 @@ def build_model(name: str, num_classes: int) -> nn.Module:
     raise ValueError(f"Unsupported model: {name}")
 
 
-def predict(image_path: Path, model_name: str, checkpoint_dir: Path) -> dict[str, object]:
+def build_preprocess(image_size: int) -> transforms.Compose:
+    """Match the notebook's deterministic evaluation transform."""
+    return transforms.Compose([
+        transforms.Resize((image_size, image_size)),
+        transforms.ToTensor(),
+        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+    ])
+
+
+def load_metadata(metadata_path: Path) -> tuple[list[str], int]:
+    """Read the class names and image size that the notebook writes to meta.json."""
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(metadata, dict):
+        raise ValueError("meta.json must contain a JSON object")
+    classes = metadata.get("classes")
+    if not isinstance(classes, list) or not classes or not all(isinstance(name, str) for name in classes):
+        raise ValueError("meta.json must contain a non-empty classes list")
+    image_size = metadata.get("img_size", 224)
+    if isinstance(image_size, bool) or not isinstance(image_size, int) or image_size <= 0:
+        raise ValueError("meta.json img_size must be a positive integer")
+    return classes, image_size
+
+
+def resolve_device(requested: str = "auto") -> torch.device:
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA was requested but is not available")
+    if requested not in {"cpu", "cuda"}:
+        raise ValueError(f"Unsupported device: {requested}")
+    return torch.device(requested)
+
+
+def predict(
+    image_path: Path, model_name: str, checkpoint_dir: Path, device: str = "auto"
+) -> dict[str, object]:
+    if model_name not in MODEL_NAMES:
+        raise ValueError(f"Unsupported model: {model_name}")
     metadata_path = checkpoint_dir / "meta.json"
     checkpoint_path = checkpoint_dir / f"{model_name}.pt"
+    # Check every input before building a model: VGG16 alone has ~134M parameters.
+    if not image_path.is_file():
+        raise FileNotFoundError(f"Image not found: {image_path}")
     if not metadata_path.is_file():
         raise FileNotFoundError(f"Checkpoint metadata not found: {metadata_path}")
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"Model checkpoint not found: {checkpoint_path}")
 
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    classes = metadata.get("classes")
-    if not isinstance(classes, list) or not classes:
-        raise ValueError("meta.json must contain a non-empty classes list")
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_model(model_name, len(classes)).to(device)
-    state = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    classes, image_size = load_metadata(metadata_path)
+    target = resolve_device(device)
+    model = build_model(model_name, len(classes)).to(target)
+    state = torch.load(checkpoint_path, map_location=target, weights_only=True)
     model.load_state_dict(state)
     model.eval()
 
-    image_size = int(metadata.get("img_size", 224))
-    preprocess = transforms.Compose([
-        transforms.Resize((image_size, image_size)),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
-    ])
+    preprocess = build_preprocess(image_size)
     with Image.open(image_path) as source:
-        tensor = preprocess(source.convert("RGB")).unsqueeze(0).to(device)
+        tensor = preprocess(source.convert("RGB")).unsqueeze(0).to(target)
 
     with torch.inference_mode():
         probabilities = torch.softmax(model(tensor), dim=1)[0]
@@ -85,18 +120,22 @@ def predict(image_path: Path, model_name: str, checkpoint_dir: Path) -> dict[str
         "label": classes[index],
         "confidence": float(probabilities[index].item()),
         "model": model_name,
-        "device": str(device),
+        "device": str(target),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Classify one image with a saved project checkpoint.")
     parser.add_argument("image", type=Path, help="Image file to classify")
-    parser.add_argument("--model", choices=["SmallCNN", "ResNet18", "VGG16", "ViT"], default="ResNet18")
+    parser.add_argument("--model", choices=MODEL_NAMES, default="ResNet18")
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("artifacts/checkpoints"))
+    parser.add_argument(
+        "--device", choices=["auto", "cpu", "cuda"], default="auto",
+        help="Compute device; auto uses CUDA when available",
+    )
     args = parser.parse_args(argv)
     try:
-        result = predict(args.image, args.model, args.checkpoint_dir)
+        result = predict(args.image, args.model, args.checkpoint_dir, args.device)
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f"Inference failed: {error}\n")
     print(json.dumps(result, indent=2))
